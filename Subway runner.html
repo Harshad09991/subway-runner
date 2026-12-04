@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Subway Runner</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #17202a;
+  color: white;
+  text-align: center;
+  font-family: Arial;
+}
+h1 { color: #ffcc00; }
+canvas {
+  background: #333;
+  width: min(95vw, 400px);
+  height: auto;
+  border: 3px solid white;
+  border-radius: 12px;
+}
+button {
+  padding: 12px 20px;
+  margin: 5px;
+  border: none;
+  border-radius: 10px;
+  font-size: 18px;
+  background: #ffcc00;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚆 SUBWAY RUNNER</h1>
+
+<h3>Score: <span id="score">0</span>
+ | Coins: <span id="coins">0</span></h3>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<div>
+<button onclick="move(-1)">⬅️</button>
+<button onclick="jump()">⬆️ Jump</button>
+<button onclick="slide()">⬇️ Slide</button>
+<button onclick="move(1)">➡️</button>
+</div>
+
+<button onclick="restart()">🔄 Restart</button>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let playerLane = 1;
+let obstacles = [];
+let coins = [];
+let score = 0;
+let coinCount = 0;
+let speed = 5;
+let gameOver = false;
+let jumping = 0;
+let sliding = 0;
+let frame = 0;
+
+function laneX(lane) {
+  return 80 + lane * 120;
+}
+
+function move(dir) {
+  if(gameOver) return;
+  playerLane = Math.max(0, Math.min(2, playerLane + dir));
+}
+
+function jump() {
+  if(!gameOver) jumping = 35;
+}
+
+function slide() {
+  if(!gameOver) sliding = 35;
+}
+
+function spawn() {
+  let lane = Math.floor(Math.random()*3);
+  obstacles.push({
+    lane: lane,
+    y: -60,
+    type: Math.random() < 0.5 ? "barrier" : "train"
+  });
+
+  if(Math.random() < 0.8) {
+    coins.push({lane: Math.floor(Math.random()*3),y:-150});
+  }
+}
+
+function drawRoad() {
+  ctx.fillStyle = "#24723c";
+  ctx.fillRect(0,0,400,600);
+
+  ctx.fillStyle = "#555";
+  ctx.fillRect(35,0,330,600);
+
+  ctx.strokeStyle = "#eee";
+  ctx.lineWidth = 5;
+  ctx.setLineDash([30,25]);
+
+  for(let i=1;i<=2;i++) {
+    ctx.beginPath();
+    ctx.moveTo(35+i*110,0);
+    ctx.lineTo(35+i*110,600);
+    ctx.stroke();
+  }
+
+  ctx.setLineDash([]);
+
+  ctx.fillStyle="#999";
+  for(let y=0;y<600;y+=50) {
+    ctx.fillRect(35,y,330,4);
+  }
+}
+
+function drawPlayer() {
+  let x = laneX(playerLane);
+  let y = 490;
+
+  if(jumping>0) y-=70;
+  let height = sliding>0 ? 35 : 65;
+
+  ctx.fillStyle="#00c8ff";
+  ctx.fillRect(x-22,y,44,height);
+
+  ctx.fillStyle="#ffcc99";
+  ctx.beginPath();
+  ctx.arc(x,y-12,17,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#222";
+  ctx.fillRect(x-20,y+height-5,15,15);
+  ctx.fillRect(x+5,y+height-5,15,15);
+}
+
+function drawObjects() {
+  obstacles.forEach(o=>{
+    let x=laneX(o.lane);
+
+    ctx.fillStyle=o.type==="train"?"#d62828":"#ff9900";
+    ctx.fillRect(x-35,o.y,70,o.type==="train"?100:55);
+
+    ctx.fillStyle="white";
+    ctx.font="25px Arial";
+    ctx.fillText(o.type==="train"?"🚆":"🚧",x-25,o.y+35);
+  });
+
+  coins.forEach(c=>{
+    ctx.fillStyle="#ffd700";
+    ctx.beginPath();
+    ctx.arc(laneX(c.lane),c.y,13,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle="#a66b00";
+    ctx.font="15px Arial";
+    ctx.fillText("$",laneX(c.lane)-5,c.y+5);
+  });
+}
+
+function update() {
+  if(gameOver) return;
+
+  frame++;
+  if(frame%65===0) spawn();
+
+  if(jumping>0) jumping--;
+  if(sliding>0) sliding--;
+
+  obstacles.forEach(o=>o.y+=speed);
+  coins.forEach(c=>c.y+=speed);
+
+  obstacles = obstacles.filter(o=>o.y<650);
+  coins = coins.filter(c=>c.y<650);
+
+  obstacles.forEach(o=>{
+    if(o.lane===playerLane &&
+       o.y>450 && o.y<550 &&
+       !(jumping>0 && o.type==="barrier") &&
+       !(sliding>0 && o.type==="train")) {
+      gameOver=true;
+    }
+  });
+
+  coins = coins.filter(c=>{
+    if(c.lane===playerLane && c.y>460 && c.y<550) {
+      coinCount++;
+      return false;
+    }
+    return true;
+  });
+
+  score++;
+  speed+=0.001;
+
+  document.getElementById("score").innerText=score;
+  document.getElementById("coins").innerText=coinCount;
+}
+
+function draw() {
+  drawRoad();
+  drawObjects();
+  drawPlayer();
+
+  if(gameOver) {
+    ctx.fillStyle="rgba(0,0,0,0.75)";
+    ctx.fillRect(0,0,400,600);
+    ctx.fillStyle="white";
+    ctx.font="bold 35px Arial";
+    ctx.fillText("GAME OVER",75,270);
+    ctx.font="20px Arial";
+    ctx.fillText("Score: "+score,150,315);
+    ctx.fillText("Press Restart",130,355);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function restart() {
+  playerLane=1;
+  obstacles=[];
+  coins=[];
+  score=0;
+  coinCount=0;
+  speed=5;
+  frame=0;
+  jumping=0;
+  sliding=0;
+  gameOver=false;
+  document.getElementById("score").innerText=0;
+  document.getElementById("coins").innerText=0;
+}
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft") move(-1);
+  if(e.key==="ArrowRight") move(1);
+  if(e.key==="ArrowUp" || e.key===" ") jump();
+  if(e.key==="ArrowDown") slide();
+});
+
+loop();
+</script>
+
+</body>
+</html>
+
